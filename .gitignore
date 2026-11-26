@@ -7,6 +7,10 @@ yarn-error.log*
 # Build output
 /dist/
 
+# Local build scratch (esbuild needs a writable TMP on Windows)
+.tmp/
+.tmpbuild/
+
 # OS files
 .DS_Store
 

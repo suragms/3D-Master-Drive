@@ -1,38 +1,52 @@
-import React, { useRef, useEffect } from "react";
-import { Canvas } from "@react-three/fiber";
-import Car from "./components/Car.jsx";
-import World from "./components/World.jsx";
-import CameraManager, { CAMERA_MODES } from "./components/CameraManager.jsx";
+import React, { useEffect } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import Environment from "./scene/Environment.jsx";
+import RoadChunks from "./scene/RoadChunks.jsx";
+import RoadProps from "./scene/RoadProps.jsx";
+import PlayerCar from "./scene/PlayerCar.jsx";
+import TrafficCars from "./scene/TrafficCars.jsx";
+import CameraRig from "./scene/CameraRig.jsx";
+import MirrorSystem from "./scene/MirrorSystem.jsx";
 
-export default function Scene({ cameraMode, setCameraMode, onTelemetryUpdate }) {
-  const carRef = useRef();
+function SimLoop({ engine }) {
+  // Negative priority guarantees this runs before every renderer callback,
+  // without disabling R3F's automatic final render.
+  useFrame((_, delta) => engine.update(delta), -1);
+  return null;
+}
 
-  // Listen for 'C' key globally to cycle camera modes
+function Scene({ engine }) {
+  if (!engine) return null;
+
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.code === "KeyC") {
-        setCameraMode((prevMode) => {
-          const currentIndex = CAMERA_MODES.findIndex((m) => m.id === prevMode);
-          const nextIndex = (currentIndex + 1) % CAMERA_MODES.length;
-          return CAMERA_MODES[nextIndex].id;
-        });
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [setCameraMode]);
+    document.body.classList.add("md-driving");
+    return () => document.body.classList.remove("md-driving");
+  }, []);
 
   return (
     <div className="canvas-container">
       <Canvas
-        shadows
-        camera={{ position: [0, 4, -8], fov: 60, near: 0.1, far: 500 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
+        shadows="basic"
+        dpr={[1, 1.75]}
+        camera={{ position: [0, 6, -14], fov: 60, near: 0.15, far: 2200 }}
+        gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
+        onCreated={({ gl }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.05;
+        }}
       >
-        <World />
-        <Car carRef={carRef} onTelemetryUpdate={onTelemetryUpdate} />
-        <CameraManager cameraMode={cameraMode} carRef={carRef} />
+        <SimLoop engine={engine} />
+        <Environment engine={engine} />
+        <RoadChunks engine={engine} />
+        <RoadProps engine={engine} />
+        <PlayerCar engine={engine} />
+        <TrafficCars engine={engine} />
+        <CameraRig engine={engine} />
+        <MirrorSystem engine={engine} />
       </Canvas>
     </div>
   );
 }
+
+export default React.memo(Scene);
